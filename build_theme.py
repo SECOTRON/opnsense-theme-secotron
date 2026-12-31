@@ -98,23 +98,28 @@ def convert(css):
 
             def hexa(m):
                 h = m.group(1)
+                if not h:
+                    return m.group(0)
                 if len(h) == 3:
                     h = "".join(c * 2 for c in h)
                 new = recolour(*rgb(h), prop, selector)
                 return "#%02x%02x%02x" % tuple(new) if new else m.group(0)
 
             def func(m):
+                if not m.group(1):
+                    return m.group(0)
                 r, g, b = (float(m.group(i)) for i in (2, 3, 4))
                 if (r, g, b) in ((0, 0, 0), (255, 255, 255)):
                     return m.group(0)
                 new = recolour(r, g, b, prop, selector)
                 return "%s(%d, %d, %d%s)" % (m.group(1), *new, m.group(5)) if new else m.group(0)
 
-            value = re.sub(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b", hexa, value)
-            value = re.sub(r"(rgba?)\(([\d.]+), ?([\d.]+), ?([\d.]+)((?:, ?[\d.]+)?)\)", func, value)
+            # The first alternative skips url(...) as a whole, so embedded data never changes.
+            value = re.sub(r"url\([^)]*\)|#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b", hexa, value)
+            value = re.sub(r"url\([^)]*\)|(rgba?)\(([\d.]+), ?([\d.]+), ?([\d.]+)((?:, ?[\d.]+)?)\)", func, value)
             return match.group(1) + match.group(2) + value
 
-        # url(...) is skipped as a whole, so embedded data is never changed.
+        # A semicolon inside url(...) does not end the declaration.
         body = re.sub(r"([\w-]+)(\s*:\s*)((?:url\([^)]*\)|[^;])+)", declaration, body)
         return selector + "{" + body + "}"
 
