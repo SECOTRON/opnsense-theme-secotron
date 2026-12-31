@@ -19,7 +19,8 @@ colours. Firefox is untested.
 
 ## Install
 
-1. Copy this folder to the firewall, for example to `/root/opnsense-theme-secotron`.
+1. Download the source code of the [latest release](https://github.com/thomasgeens/opnsense-theme-secotron/releases/latest)
+   and copy the folder to the firewall, for example to `/root/opnsense-theme-secotron`.
 2. Run as root:
 
    ```sh
