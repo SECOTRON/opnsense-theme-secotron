@@ -1,0 +1,193 @@
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited] # edited: the title is checked
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 5 * * 1" # opnsense-dark changes without a commit here
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# An explicit `shell: bash` adds pipefail, so `cmd | tee log` fails when cmd does.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Shell scripts and Python
+        id: lint
+        run: make lint 2>&1 | tee lint.log
+      - name: Summary
+        if: always()
+        env:
+          S0: ${{ steps.lint.outcome }}
+        run: |
+          . scripts/ci/summary.sh
+          {
+            printf '## Lint\n\n| Check | Result |\n| --- | --- |\n'
+            check_row 'make lint' "$S0"
+          } | summary
+          failed_details "$S0" 'lint output' lint.log
+
+  test:
+    name: Build and install (OPNsense ${{ matrix.opnsense }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # A change in the next OPNsense version must not block a pull request, so master
+        # only runs on the weekly schedule and by hand.
+        opnsense: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["stable/26.7", "master"]' || '["stable/26.7"]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tests with the real opnsense-dark theme
+        id: test
+        env:
+          OPNSENSE_REF: ${{ matrix.opnsense }}
+        run: make test 2>&1 | tee test.log
+      - name: Summary
+        if: always()
+        env:
+          S0: ${{ steps.test.outcome }}
+          OPNSENSE_REF: ${{ matrix.opnsense }}
+        run: |
+          . scripts/ci/summary.sh
+          {
+            printf '## OPNsense %s\n\n| Check | Result |\n| --- | --- |\n' "$OPNSENSE_REF"
+            check_row 'build and install' "$S0"
+          } | summary
+          failed_details "$S0" 'test output' test.log
+
+  workflows:
+    name: Workflow security
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: zizmor
+      - name: Install actionlint (pinned release, checksum verified)
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          f="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSLO "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$f"
+          echo "${ACTIONLINT_SHA256}  $f" | sha256sum -c -
+          tar -xzf "$f" actionlint && sudo install actionlint /usr/local/bin/ && rm -f "$f" actionlint
+      - name: actionlint
+        id: actionlint
+        run: actionlint 2>&1 | tee actionlint.log
+      - name: zizmor
+        id: zizmor
+        if: ${{ !cancelled() }}
+        run: zizmor --offline --format plain .github/workflows 2>&1 | tee zizmor.log
+      - name: Summary
+        if: always()
+        env:
+          S0: ${{ steps.actionlint.outcome }}
+          S1: ${{ steps.zizmor.outcome }}
+        run: |
+          . scripts/ci/summary.sh
+          {
+            printf '## Workflow security\n\n| Check | Result |\n| --- | --- |\n'
+            check_row 'actionlint' "$S0"
+            check_row 'zizmor' "$S1"
+          } | summary
+          failed_details "$S0" 'actionlint output' actionlint.log
+          failed_details "$S1" 'zizmor output' zizmor.log
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install gitleaks (pinned release, checksum verified)
+        env:
+          VERSION: 8.30.1
+        run: |
+          curl -fsSLO "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          curl -fsSLO "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_checksums.txt"
+          grep "linux_x64.tar.gz" "gitleaks_${VERSION}_checksums.txt" | sha256sum -c -
+          tar -xzf "gitleaks_${VERSION}_linux_x64.tar.gz" gitleaks
+          sudo install gitleaks /usr/local/bin/ && rm -f gitleaks*
+      - name: Full history
+        id: scan
+        run: gitleaks git --redact --no-banner .
+      - name: Summary
+        if: always()
+        env:
+          S0: ${{ steps.scan.outcome }}
+        run: |
+          . scripts/ci/summary.sh
+          {
+            printf '## Secret scan\n\n| Check | Result |\n| --- | --- |\n'
+            check_row 'gitleaks, full history' "$S0"
+          } | summary
+
+  commits:
+    name: Commit messages
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Pull request title and every commit
+        id: commits
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          scripts/ci/check-commits.sh --subject "$TITLE"
+          scripts/ci/check-commits.sh "$BASE" "$HEAD"
+      - name: Summary
+        if: always()
+        env:
+          S0: ${{ steps.commits.outcome }}
+        run: |
+          . scripts/ci/summary.sh
+          {
+            printf '## Commit messages\n\n| Check | Result |\n| --- | --- |\n'
+            check_row 'Conventional Commits' "$S0"
+          } | summary
+
+  gate:
+    name: CI gate
+    if: always()
+    needs: [lint, test, workflows, secrets, commits]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.value.result)\t\(.key)"' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS" > /dev/null
