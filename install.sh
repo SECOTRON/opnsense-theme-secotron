@@ -15,7 +15,7 @@ if [ $# -gt 0 ]; then
         ""|*[!a-z0-9-]*) echo "invalid logo name" >&2; exit 1 ;;
     esac
     logos="$here/logos/$1"
-    [ -d "$logos" ] || { echo "unknown logo: $1. Available: $(ls "$here/logos" | tr '\n' ' ')" >&2; exit 1; }
+    [ -d "$logos" ] || { echo "unknown logo: $1. Available: $(cd "$here/logos" && echo ./*)" >&2; exit 1; }
 fi
 
 [ -f "$themes/opnsense-dark/build/css/main.css" ] || { echo "opnsense-dark theme not found, OPNsense 25.1 or newer is needed" >&2; exit 1; }

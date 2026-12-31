@@ -1,0 +1,4 @@
+# The installer runs on FreeBSD, so every text file needs LF.
+* text=auto eol=lf
+*.png binary
+*.woff2 binary

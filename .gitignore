@@ -1,4 +1,5 @@
-# Your own logos, see README.md
 /branding/
+/out/
+/upstream/
 __pycache__/
 .DS_Store
