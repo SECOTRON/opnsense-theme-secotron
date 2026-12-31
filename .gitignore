@@ -1,0 +1,4 @@
+# Your own logos, see README.md
+/branding/
+__pycache__/
+.DS_Store

@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0">
+  <!-- Cheap, for the dashboard. Brightness becomes opacity: light grey goes faint, white goes away. -->
+  <filter id="gauge" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+    <feColorMatrix values="0.286 0 0.714 0 0  0.673 0 0.327 0 0  0.94 0 0.06 0 0  0.3333 0.3333 0.3333 0 0"/>
+    <feComponentTransfer><feFuncA type="table" tableValues="1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 0.16 0 0"/></feComponentTransfer>
+    <feComposite operator="in" in2="SourceGraphic"/>
+  </filter>
+  <!-- The same in the original colours -->
+  <filter id="ring" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+    <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0.3333 0.3333 0.3333 0 0"/>
+    <feComponentTransfer><feFuncA type="table" tableValues="1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 0.16 0 0"/></feComponentTransfer>
+    <feComposite operator="in" in2="SourceGraphic"/>
+  </filter>
+  <!-- The same, but white labels stay -->
+  <filter id="bars" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+    <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0.3333 0.3333 0.3333 0 0"/>
+    <feComponentTransfer><feFuncA type="table" tableValues="1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 0.1 1 1 1 1"/></feComponentTransfer>
+    <feComposite operator="in" in2="SourceGraphic"/>
+  </filter>
+  <!-- OPNsense draws these charts on canvas in fixed colours. Split the picture
+       by colour: orange = value, neutral grey = track, bluish grey = text.
+       Each layer is cut with SourceAlpha to keep smooth edges. -->
+
+
+
+
+  <!-- Pies on the reporting pages. secotron.css gives the slices a black outline
+       and the highest channel (0 for black only) turns that into open gaps. -->
+  <filter id="pie" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" result="red" values="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1"/>
+    <feColorMatrix in="SourceGraphic" result="green" values="0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 1"/>
+    <feColorMatrix in="SourceGraphic" result="blue" values="0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 1"/>
+    <feBlend in="red" in2="green" mode="lighten" result="high"/>
+    <feBlend in="high" in2="blue" mode="lighten"/>
+    <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  2.2 0 0 0 -0.1" result="mask"/>
+    <feColorMatrix in="SourceGraphic" values="0.84 0 0 0 0.03  0.14 0.86 0 0 0.03  0 0 0.84 0 0.14  0 0 0 0.86 0"/>
+    <feComposite in2="mask" operator="in" result="soft"/>
+    <feGaussianBlur in="soft" stdDeviation="7"/>
+    <feComponentTransfer result="glow"><feFuncA type="linear" slope="0.3"/></feComponentTransfer>
+    <feOffset in="soft" dy="12"/>
+    <feGaussianBlur stdDeviation="8" result="lowerSoft"/>
+    <feFlood flood-color="#ffffff" flood-opacity="0.24"/>
+    <feComposite operator="in" in2="soft"/>
+    <feComposite operator="out" in2="lowerSoft" result="sheen"/>
+    <feMerge><feMergeNode in="glow"/><feMergeNode in="soft"/><feMergeNode in="sheen"/></feMerge>
+  </filter>
+
+  <!-- The colour change of "series" alone, for legend symbols. -->
+  <filter id="tint" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" values="0.84 0 0 0 0.03  0.14 0.86 0 0 0.03  0 0 0.84 0 0.14  0 0 0 0.86 0"/>
+  </filter>
+
+  <!-- Area charts with one colour per interface: same colours, soft glow. -->
+  <filter id="area" x="-3%" y="-8%" width="106%" height="116%" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  10 10 10 0 -21.5"/>
+    <feComposite operator="in" in2="SourceAlpha" result="light"/>
+    <!-- Long straight runs are grid lines, the rest is text. Dim the lines. -->
+    <feMorphology in="light" operator="erode" radius="3.5 0"/>
+    <feMorphology operator="dilate" radius="6 0" result="rows"/>
+    <feMorphology in="light" operator="erode" radius="0 5"/>
+    <feMorphology operator="dilate" radius="0 7" result="columns"/>
+    <feMerge result="lines"><feMergeNode in="rows"/><feMergeNode in="columns"/></feMerge>
+    <feComposite in="light" in2="lines" operator="out" result="text"/>
+    <feComposite in="light" in2="lines" operator="in"/>
+    <feComponentTransfer result="grid"><feFuncA type="linear" slope="0.16"/></feComponentTransfer>
+    <feComposite in="SourceGraphic" in2="light" operator="out"/>
+    <feColorMatrix result="soft" values="0.84 0 0 0 0.03  0.14 0.86 0 0 0.03  0 0 0.84 0 0.14  0 0 0 1 0"/>
+    <feGaussianBlur in="soft" stdDeviation="6"/>
+    <feComponentTransfer result="glow"><feFuncA type="linear" slope="0.5"/></feComponentTransfer>
+    <feMerge><feMergeNode in="grid"/><feMergeNode in="glow"/><feMergeNode in="soft"/><feMergeNode in="text"/></feMerge>
+  </filter>
+
+</svg>

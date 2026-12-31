@@ -1,0 +1,3 @@
+/* SECOTRON login page: lion above the name. */
+.page-login .login-modal-head .navbar-brand img { content: url("../images/icon-logo.svg"); display: block; width: 104px; height: 104px; margin: 0 auto 12px; }
+.page-login .login-modal-head .navbar-brand::after { content: "SECOTRON"; font: 700 20px/1.2 SourceSansProBold, sans-serif; letter-spacing: 3px; color: #e8eaf0; }
