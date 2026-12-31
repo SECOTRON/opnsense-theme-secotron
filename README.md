@@ -4,11 +4,15 @@ A dark navy theme for the OPNsense web interface, with glass panels, rounded
 corners, the Inter font and a matching login page. It also gives the Zenarmor
 pages dark colours.
 
-![Dashboard widgets with sample data](docs/dashboard.png)
+![Firewall rules with sample data](docs/rules.png)
+
+| Dashboard | Login page |
+|---|---|
+| ![Dashboard widgets with sample data](docs/dashboard.png) | ![Login page](docs/login.png) |
 
 The theme is built on your firewall from `opnsense-dark`, which comes with OPNsense:
 the script recolours it and adds `secotron.css`. No plugin is needed, and this
-repository holds no OPNsense files.
+repository holds no OPNsense theme files.
 
 Made for OPNsense 26.7 (`opnsense-dark` exists since 25.1) and viewed in Microsoft Edge. Safari gets simpler chart
 colours. Firefox is untested.
@@ -71,6 +75,11 @@ Select another theme first, then run as root:
 rm -rf /usr/local/opnsense/www/themes/secotron
 ```
 
+## Development
+
+`make check` runs the linters and tests the build with the real `opnsense-dark` theme. See
+[CONTRIBUTING.md](CONTRIBUTING.md). Report security problems as described in [SECURITY.md](SECURITY.md).
+
 ## Licence
 
 - Code and stylesheet: BSD 2-Clause, see `LICENSE`.
@@ -80,5 +89,5 @@ rm -rf /usr/local/opnsense/www/themes/secotron
 - The SECOTRON name and lion logo are not covered by these licences, see
   `logos/secotron/LICENSE`.
 
-OPNsense is a registered trademark of Deciso B.V. Its logo is not part of this
-repository and is not changed. This is not an official OPNsense or Zenarmor project.
+OPNsense is a registered trademark of Deciso B.V. Its logo is not changed and
+only appears in the screenshots here. This is not an official OPNsense or Zenarmor project.
