@@ -138,6 +138,51 @@ jobs:
           cat errors.log
           failed_details "$S0" 'errors' errors.log
 
+  firewall:
+    name: Real OPNsense
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Keep the OPNsense image
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache
+          key: opnsense-image-${{ hashFiles('tests/vm/vm.py') }}
+      - name: Install QEMU and the browsers
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends qemu-system-x86
+          sudo chmod o+rw /dev/kvm
+          uv run --with "$(grep -oE 'playwright==[0-9.]+' tests/vm/vm.py)" playwright install --with-deps chromium firefox webkit
+      - name: Install the theme and open the pages
+        id: vm
+        run: make -s vm 2>&1 | tee vm.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        if: ${{ !cancelled() }}
+        with:
+          name: real-opnsense
+          path: out/vm
+          retention-days: 30
+      - name: Summary
+        if: always()
+        env:
+          S0: ${{ steps.vm.outcome }}
+          URL: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          . scripts/ci/summary.sh
+          {
+            printf '## Real OPNsense\n\ninstall.sh ran in a virtual machine and the pages opened in three browsers. [Screenshots](%s)\n\n' "$URL"
+          } | summary
+          failed_details "$S0" 'output' vm.log
+
   workflows:
     name: Workflow security
     runs-on: ubuntu-latest
@@ -242,7 +287,7 @@ jobs:
   gate:
     name: CI gate
     if: always()
-    needs: [lint, test, screenshots, workflows, secrets, commits]
+    needs: [lint, test, screenshots, firewall, workflows, secrets, commits]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or was skipped
