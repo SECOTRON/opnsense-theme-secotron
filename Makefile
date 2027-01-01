@@ -4,12 +4,13 @@ UPSTREAM := upstream
 RUFF := ruff@0.14.0
 THEME := src/opnsense/www/themes/opnsense-dark
 
-.PHONY: help check lint test build visual upstream clean
+.PHONY: help check lint test build visual vm upstream clean
 
 help:
 	@echo "make check   linters and tests"
 	@echo "make build   builds the theme into out/"
 	@echo "make visual  screenshots of the sample pages, in three browsers"
+	@echo "make vm      installs the theme in a real OPNsense (needs QEMU) and opens its pages"
 	@echo "make clean   removes out/ and upstream/"
 	@echo "OPNSENSE_REF=master tests against another OPNsense version"
 
@@ -41,6 +42,9 @@ build: upstream
 BROWSERS ?= chromium firefox webkit
 visual: build
 	uv run --script tests/visual/visual.py out/secotron out/visual $(if $(BEFORE),--before $(BEFORE)) --browsers $(BROWSERS)
+
+vm:
+	uv run --script tests/vm/vm.py out/vm --browsers $(BROWSERS)
 
 clean:
 	rm -rf out upstream

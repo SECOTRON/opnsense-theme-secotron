@@ -12,6 +12,7 @@ only needed to look at the result.
 | `make check` | Linters and tests |
 | `make build` | Builds the theme into `out/` |
 | `make visual` | Screenshots of the sample pages in `tests/visual/pages/`, in `out/visual/` |
+| `make vm` | Runs `install.sh` in a real OPNsense (QEMU) and opens its pages, in `out/vm/` |
 
 The tests download `opnsense-dark` from OPNsense and run the real build and installer with it.
 `make test OPNSENSE_REF=master` tests against the next OPNsense version.
@@ -45,7 +46,11 @@ one, release candidates included:
 | Changed, build and tests pass | A pull request with the changes, new colours that the build keeps, and screenshots |
 | Changed, build or tests fail | An issue with the log |
 
-The sample pages do not cover every OPNsense page. Plugins and pages with their own colours need a look on a firewall.
+The check **Real OPNsense** installs the theme in the official image of OPNsense 26.7, in a virtual machine on the GitHub
+runner, and opens twelve pages in three browsers. The image only exists for major versions: after a new one, change
+`IMAGE` and `SHA256` in `tests/vm/vm.py`.
+
+These pages do not cover all of OPNsense. Plugins and pages with their own colours need a look on a firewall.
 
 ## Commits and releases
 
