@@ -60,7 +60,8 @@
         ".github",
         "scripts",
         "tests",
-        "docs"
+        "docs",
+        ".opnsense-version"
       ]
     }
   }

@@ -1,0 +1,165 @@
+name: OPNsense release
+
+# Looks for a new OPNsense version every day, release candidates included. When opnsense-dark
+# is the same as in the version in .opnsense-version, nothing else happens. When it changed,
+# the theme is built and tested with the new version:
+#   passed  a pull request moves .opnsense-version and reports the changes; CI adds screenshots
+#   failed  an issue with the end of the log
+
+on:
+  schedule:
+    - cron: "47 4 * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: OPNsense version to test instead of the newest, such as 26.7.11
+
+permissions:
+  contents: read
+
+concurrency:
+  group: opnsense
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Find and test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.find.outputs.version }}
+      changed: ${{ steps.compare.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Newest version
+        id: find
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          [ -n "$VERSION" ] || VERSION=$(git ls-remote --tags --refs https://github.com/opnsense/core.git | python3 scripts/ci/opnsense_version.py)
+          [[ $VERSION =~ ^[0-9]{2}\.[0-9]{1,2}(\.r?[0-9]*)?$ ]] || { echo "::error::not a version"; exit 1; }
+          echo "version=$VERSION" | tee -a "$GITHUB_OUTPUT"
+      - name: Compare opnsense-dark
+        id: compare
+        env:
+          VERSION: ${{ steps.find.outputs.version }}
+        run: |
+          theme=src/opnsense/www/themes/opnsense-dark
+          make upstream UPSTREAM=known
+          make upstream OPNSENSE_REF="$VERSION"
+          mkdir result
+          if [ "$(git -C known rev-parse "HEAD:$theme")" = "$(git -C upstream rev-parse "HEAD:$theme")" ]; then
+            echo "opnsense-dark of $VERSION is the same as in $(cat .opnsense-version)." >> "$GITHUB_STEP_SUMMARY"
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+          else
+            python3 -B scripts/ci/upstream_report.py "known/$theme" "upstream/$theme" | tee -a "$GITHUB_STEP_SUMMARY" > result/report.md
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build and test
+        id: test
+        if: steps.compare.outputs.changed == 'true'
+        env:
+          VERSION: ${{ steps.find.outputs.version }}
+        run: make test OPNSENSE_REF="$VERSION" 2>&1 | tee result/test.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.compare.outputs.changed == 'true' }}
+        with:
+          name: result
+          path: result
+          retention-days: 14
+
+  propose:
+    name: Pull request
+    needs: check
+    if: needs.check.outputs.changed == 'true'
+    # The release app's federation policy requires this environment; only main may use it.
+    environment: release-app
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write # the release app trusts this workflow's OIDC token
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: result
+          path: result
+      # GitHub starts no workflows for a pull request opened with GITHUB_TOKEN.
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.check.outputs.version }}
+          BASE: ${{ github.sha }}
+        run: |
+          branch=ci/opnsense-version
+          title="test(opnsense): follow opnsense-dark of $VERSION"
+          # One pull request per version. A closed one means no.
+          titles=$(gh pr list --state all --head "$branch" --limit 200 --json title --jq '.[].title')
+          if grep -qxF "$title" <<< "$titles"; then
+            echo "There already is a pull request for $VERSION." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            printf 'OPNsense %s changes the theme that this one is built from. The build and the tests pass.\n\n' "$VERSION"
+            printf 'Look at the screenshots of the **Screenshots** checks below before you merge. Merging makes no release: the installer always uses the theme of the firewall itself. Push to this branch when the theme needs a change.\n\n'
+            cat result/report.md
+          } > body.md
+          if gh api "repos/$GH_REPO/git/ref/heads/$branch" --silent 2> /dev/null; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/heads/$branch" -f sha="$BASE" -F force=true --silent
+          else
+            gh api "repos/$GH_REPO/git/refs" -f ref="refs/heads/$branch" -f sha="$BASE" --silent
+          fi
+          blob=$(gh api "repos/$GH_REPO/contents/.opnsense-version?ref=$branch" --jq .sha)
+          gh api -X PUT "repos/$GH_REPO/contents/.opnsense-version" -f branch="$branch" -f sha="$blob" \
+            -f message="$title" -f content="$(printf '%s\n' "$VERSION" | base64)" --silent
+          number=$(gh pr list --head "$branch" --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --title "$title" --body-file body.md
+          else
+            gh pr create --head "$branch" --base main --title "$title" --body-file body.md
+          fi
+
+  report-failure:
+    name: Issue
+    needs: check
+    if: always() && needs.check.result == 'failure' && needs.check.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: result
+          path: result
+      - name: Open an issue, once per version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.check.outputs.version }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="The theme does not work with OPNsense $VERSION"
+          titles=$(gh issue list --state all --limit 200 --json title --jq '.[].title')
+          if grep -qxF "$title" <<< "$titles"; then exit 0; fi
+          {
+            printf 'The build or the tests fail with OPNsense %s: [workflow run](%s).\n\n~~~text\n' "$VERSION" "$RUN"
+            tail -n 60 result/test.log
+            printf '~~~\n\n'
+            cat result/report.md
+          } > body.md
+          gh issue create --title "$title" --body-file body.md
