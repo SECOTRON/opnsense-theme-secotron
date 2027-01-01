@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Security vulnerability
-    url: https://github.com/thomasgeens/opnsense-theme-secotron/security/policy
+    url: https://github.com/SECOTRON/opnsense-theme-secotron/security/policy
     about: Please report vulnerabilities privately, never in a public issue.
