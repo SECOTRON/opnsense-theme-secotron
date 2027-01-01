@@ -45,8 +45,8 @@ requests are rebased or squashed, so each commit must make sense by itself.
 
 To release, merge the open release pull request. That creates the tag and the GitHub release.
 
-The release workflow uses short-lived tokens of a GitHub App that is installed on this repository only, with read and
-write access to contents, issues and pull requests. The app trusts the workflow itself (workload federation, a GitHub
-public preview), so no private key is stored. The repository variable `RELEASE_APP_CLIENT_ID` holds its client ID. The
-federation policy of the app names `.github/workflows/release.yml`, the event `push`, branch `main` and the environment
-`release-app`. Change the policy together with any of these, because a run that matches no policy fails.
+The release workflow uses short-lived tokens of the GitHub App SECOTRON Release, with read and write access to contents,
+issues and pull requests. The app trusts the workflow itself (workload federation, a GitHub public preview), so no
+private key is stored. The repository variable `RELEASE_APP_CLIENT_ID` holds its client ID. The federation policy of the
+app names `.github/workflows/release.yml`, the event `push`, branch `main` and the environment `release-app`. Change the
+policy together with any of these, because a run that matches no policy fails.
