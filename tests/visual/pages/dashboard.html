@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Dashboard</title>
+  <link rel="stylesheet" href="/ui/themes/secotron/build/css/main.css">
+  <link rel="stylesheet" href="/ui/themes/secotron/build/css/dashboard.css">
+</head>
+<body>
+  <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; padding: 20px">
+    <div class="grid-stack-item-content widget-cpu" style="padding: 12px"><h4>CPU</h4><canvas id="cpu" width="300" height="200"></canvas></div>
+    <div class="grid-stack-item-content" style="padding: 12px"><h4>Memory</h4><canvas id="memory-chart" width="300" height="200"></canvas></div>
+    <div class="grid-stack-item-content" style="padding: 12px"><h4>Disk</h4><canvas id="disk-chart" width="300" height="200"></canvas></div>
+  </div>
+  <script>
+    // OPNsense draws these charts in its own fixed orange; the theme changes them with filters.
+    const orange = "#d94f00";
+    const cpu = document.getElementById("cpu").getContext("2d");
+    cpu.strokeStyle = orange;
+    cpu.lineWidth = 3;
+    cpu.beginPath();
+    for (let x = 0; x <= 300; x += 10) cpu.lineTo(x, 110 + 60 * Math.sin(x / 30));
+    cpu.stroke();
+    for (const [id, used] of [["memory-chart", 0.4], ["disk-chart", 0.7]]) {
+      const c = document.getElementById(id).getContext("2d");
+      c.lineWidth = 36;
+      for (const [from, to, colour] of [[0, used, orange], [used, 1, "#e5e5e5"]]) {
+        c.strokeStyle = colour;
+        c.beginPath();
+        c.arc(150, 160, 100, Math.PI * (1 + from), Math.PI * (1 + to));
+        c.stroke();
+      }
+    }
+  </script>
+</body>
+</html>

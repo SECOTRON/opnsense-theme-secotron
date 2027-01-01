@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "23 5 * * 1" # opnsense-dark changes without a commit here
+    - cron: "23 5 * * 1" # the next OPNsense version changes without a commit here
   workflow_dispatch:
 
 permissions:
@@ -52,9 +52,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # A change in the next OPNsense version must not block a pull request, so master
-        # only runs on the weekly schedule and by hand.
-        opnsense: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["stable/26.7", "master"]' || '["stable/26.7"]') }}
+        # "known" is the version in .opnsense-version; opnsense.yml looks for newer ones. A change
+        # in the next OPNsense version must not block a pull request, so master only runs on the
+        # weekly schedule and by hand.
+        opnsense: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["known", "master"]' || '["known"]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,8 +64,10 @@ jobs:
       - name: Tests with the real opnsense-dark theme
         id: test
         env:
-          OPNSENSE_REF: ${{ matrix.opnsense }}
-        run: make test 2>&1 | tee test.log
+          VERSION: ${{ matrix.opnsense }}
+        run: |
+          [ "$VERSION" != known ] || VERSION=$(cat .opnsense-version)
+          make test OPNSENSE_REF="$VERSION" 2>&1 | tee test.log
       - name: Summary
         if: always()
         env:
@@ -77,6 +80,63 @@ jobs:
             check_row 'build and install' "$S0"
           } | summary
           failed_details "$S0" 'test output' test.log
+
+  screenshots:
+    name: Screenshots (${{ matrix.browser }})
+    if: github.event_name == 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: chromium, os: ubuntu-latest }
+          - { browser: firefox, os: ubuntu-latest }
+          # WebKit on macOS is closest to Safari: the theme has rules for Apple browsers only.
+          - { browser: webkit, os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Install the browser
+        run: uv run --with "$(grep -oE 'playwright==[0-9.]+' tests/visual/visual.py)" playwright install --with-deps "$BROWSER"
+      - name: Theme before this pull request
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add -q before "$BASE"
+          version=$(cat before/.opnsense-version 2> /dev/null || cat .opnsense-version)
+          make upstream UPSTREAM=upstream-before OPNSENSE_REF="$version"
+          python3 -B before/build_theme.py upstream-before/src/opnsense/www/themes/opnsense-dark theme-before
+      - name: Screenshots
+        id: shots
+        run: make -s visual BEFORE=theme-before BROWSERS="$BROWSER" 2> errors.log | tee table.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots-${{ matrix.browser }}
+          path: out/visual
+          retention-days: 30
+      - name: Summary
+        if: always()
+        env:
+          S0: ${{ steps.shots.outcome }}
+          URL: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          . scripts/ci/summary.sh
+          {
+            printf '## Screenshots, %s\n\nThe theme before and after this pull request. [Download](%s): the files ending in -compare.png show before, after and the changed places in pink.\n\n' "$BROWSER" "$URL"
+            grep '^|' table.md || true
+          } | summary
+          cat errors.log
+          failed_details "$S0" 'errors' errors.log
 
   workflows:
     name: Workflow security
@@ -182,7 +242,7 @@ jobs:
   gate:
     name: CI gate
     if: always()
-    needs: [lint, test, workflows, secrets, commits]
+    needs: [lint, test, screenshots, workflows, secrets, commits]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or was skipped

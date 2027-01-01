@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Tables</title>
+  <link rel="stylesheet" href="/ui/themes/secotron/build/css/main.css">
+  <link rel="stylesheet" href="/ui/themes/secotron/build/css/jquery.bootgrid.css">
+  <link rel="stylesheet" href="/ui/themes/secotron/build/css/opnsense-bootgrid.css">
+  <style>
+    /* The layout comes from a stylesheet outside the theme. */
+    .tabulator-header, .tabulator-row { display: flex; }
+    .tabulator-col, .tabulator-cell { flex: 1; padding-left: 8px; }
+  </style>
+</head>
+<body>
+  <div style="padding: 20px">
+    <div class="content-box">
+      <div class="tabulator">
+        <div class="tabulator-header"><div class="tabulator-col">Host</div><div class="tabulator-col">Address</div><div class="tabulator-col tabulator-frozen">Commands</div></div>
+        <div class="tabulator-tableholder"><div class="tabulator-table">
+          <div class="tabulator-row tabulator-row-odd"><div class="tabulator-cell">server</div><div class="tabulator-cell">192.0.2.10</div><div class="tabulator-cell tabulator-frozen"><button class="btn btn-xs btn-default"><span class="glyphicon glyphicon-pencil"></span></button> <button class="btn btn-xs btn-default"><span class="glyphicon glyphicon-trash"></span></button></div></div>
+          <div class="tabulator-row tabulator-row-even"><div class="tabulator-cell">printer</div><div class="tabulator-cell">192.0.2.11</div><div class="tabulator-cell tabulator-frozen"><button class="btn btn-xs btn-default"><span class="glyphicon glyphicon-pencil"></span></button> <button class="btn btn-xs btn-default"><span class="glyphicon glyphicon-trash"></span></button></div></div>
+          <div class="tabulator-row tabulator-row-odd"><div class="tabulator-cell">camera</div><div class="tabulator-cell">192.0.2.12</div><div class="tabulator-cell tabulator-frozen"><button class="btn btn-xs btn-default"><span class="glyphicon glyphicon-pencil"></span></button> <button class="btn btn-xs btn-default"><span class="glyphicon glyphicon-trash"></span></button></div></div>
+          <div class="tabulator-row tabulator-row-even"><div class="tabulator-cell">phone</div><div class="tabulator-cell">192.0.2.13</div><div class="tabulator-cell tabulator-frozen"><button class="btn btn-xs btn-default"><span class="glyphicon glyphicon-pencil"></span></button> <button class="btn btn-xs btn-default"><span class="glyphicon glyphicon-trash"></span></button></div></div>
+        </div></div>
+      </div>
+    </div>
+    <div class="content-box" style="margin-top: 20px">
+      <table class="table table-striped table-hover"><thead><tr><th>Interface</th><th>State</th></tr></thead>
+        <tbody><tr><td>LAN</td><td class="text-success">up</td></tr><tr><td>WAN</td><td class="text-danger">down</td></tr><tr><td>DMZ</td><td class="text-warning">waiting</td></tr></tbody></table>
+    </div>
+    <div class="panel panel-default" style="margin-top: 20px"><div class="panel-heading">Panel</div><div class="panel-body">Text in a panel</div></div>
+    <pre style="margin-top: 20px">192.0.2.1 example log line</pre>
+  </div>
+</body>
+</html>
